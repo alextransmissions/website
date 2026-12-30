@@ -1,0 +1,64 @@
+---
+// Intro de "arrancón": velocímetro de 0 a 100 mph con cambios de marcha.
+// El avance va amarrado a la descarga real del modelo 3D (ver src/scripts/intro.js).
+// Sólo se muestra si <html> tiene la clase .intro-on (la pone un script en el <head>).
+import { content, type Lang } from '../i18n/content';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = content[lang].intro;
+
+const CX = 200, CY = 200, R = 150;
+const SWEEP = 135; // grados a cada lado de las 12
+const at = (deg: number, r: number) => {
+  const a = (deg * Math.PI) / 180;
+  return [CX + r * Math.sin(a), CY - r * Math.cos(a)].map((n) => +n.toFixed(2));
+};
+const [sx, sy] = at(-SWEEP, R), [ex, ey] = at(SWEEP, R);
+const arc = `M${sx} ${sy} A${R} ${R} 0 1 1 ${ex} ${ey}`;
+const ticks = Array.from({ length: 21 }, (_, i) => {
+  const v = i * 5, deg = -SWEEP + (v / 100) * SWEEP * 2, major = v % 10 === 0;
+  const [x1, y1] = at(deg, R - 14), [x2, y2] = at(deg, R - (major ? 34 : 24));
+  const [lx, ly] = at(deg, R - 54);
+  return { v, major, x1, y1, x2, y2, lx, ly, red: v >= 90 };
+});
+const RPM_SEGMENTS = 18;
+---
+<div class="intro" id="intro" aria-hidden="true" data-steps={JSON.stringify(t.steps)} data-go={t.go}>
+  <div class="intro__streaks">
+    <i style="--y:16%;--w:520px;--o:.55"></i><i style="--y:29%;--w:260px;--o:.22"></i>
+    <i class="y" style="--y:41%;--w:680px;--o:.5"></i><i style="--y:62%;--w:340px;--o:.4"></i>
+    <i style="--y:74%;--w:600px;--o:.2"></i><i class="y" style="--y:87%;--w:300px;--o:.45"></i>
+  </div>
+
+  <div class="intro__dash">
+    <svg class="gauge" viewBox="0 0 400 330">
+      <path class="gauge__track" d={arc} />
+      <path class="gauge__fill" d={arc} pathLength="100" />
+      {ticks.map((k) => (
+        <>
+          <line class:list={['gauge__tick', { 'is-major': k.major, 'is-red': k.red }]} x1={k.x1} y1={k.y1} x2={k.x2} y2={k.y2} />
+          {k.major && k.v % 20 === 0 && k.v > 0 && k.v < 100 && <text class="gauge__num" x={k.lx} y={k.ly}>{k.v}</text>}
+        </>
+      ))}
+      <g class="gauge__needle">
+        <path d={`M${CX - 5} ${CY} L${CX} ${CY - R + 22} L${CX + 5} ${CY} Z`} />
+        <circle cx={CX} cy={CY} r="15" />
+      </g>
+    </svg>
+    <div class="intro__readout">
+      <span class="intro__speed" id="intro-speed">0</span>
+      <span class="intro__unit">{t.unit}</span>
+    </div>
+    <div class="intro__gear">
+      <small>{t.gear}</small>
+      <b id="intro-gear">1</b>
+    </div>
+    <div class="intro__rpm" id="intro-rpm">
+      {Array.from({ length: RPM_SEGMENTS }, (_, i) => <span class:list={{ 'is-red': i >= RPM_SEGMENTS - 3 }}></span>)}
+    </div>
+  </div>
+
+  <p class="intro__status" id="intro-status">{t.steps[0]}</p>
+  <img class="intro__logo" src="/assets/logo-horizontal.svg" alt="" width="220" height="23" />
+  <button class="intro__skip" type="button" tabindex="-1">{t.skip} ›</button>
+</div>

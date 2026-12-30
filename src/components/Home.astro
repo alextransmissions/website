@@ -1,0 +1,219 @@
+---
+import { content, REVIEWS, PHONE, TEL, ADDRESS, CITY, MAPS_DIRECTIONS, MAPS_EMBED, GOOGLE_REVIEWS, type Lang } from '../i18n/content';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = content[lang];
+
+// Borde de papel rasgado: línea fractal (desplazamiento de punto medio) con semilla fija,
+// así sale igual en cada build y se ve orgánico, como el amarillo rasgado de los posts.
+function tornEdge(seed: number) {
+  let x = seed;
+  const rand = () => ((x = (x * 16807) % 2147483647) / 2147483647) - 0.5;
+  let pts: [number, number][] = [[1000, 0], [0, 520]];
+  let amp = 120;
+  for (let level = 0; level < 7; level++) {
+    const next: [number, number][] = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+      const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+      const off = rand() * amp;
+      next.push([(ax + bx) / 2 + (-dy / len) * off, (ay + by) / 2 + (dx / len) * off], pts[i + 1]);
+    }
+    pts = next;
+    amp *= level < 2 ? 0.5 : 0.72;
+  }
+  return pts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
+}
+const edge = tornEdge(48271);
+const tearPath = `M0,0 L${edge} Z`;
+
+const brands = ['Toyota', 'RAM', 'Nissan', 'Chevrolet', t.brands.extra];
+const reviews = REVIEWS.map((r) => {
+  const translated = r.lang !== lang;
+  return { ...r, shown: translated ? r[lang] ?? r.text : r.text, translated: translated && !!r[lang] };
+});
+---
+<!-- ============ HERO + 3D ============ -->
+<section class="stage" id="top" aria-label="Alex Transmissions">
+  <div class="stage__sticky">
+    <svg class="tear" viewBox="0 0 1000 520" preserveAspectRatio="none" aria-hidden="true">
+      <path class="tear__fiber" d={tearPath} transform="translate(4 6)" />
+      <path class="tear__paper" d={tearPath} />
+    </svg>
+    <div class="stage__glow" aria-hidden="true"></div>
+    <img class="stage__poster" id="poster" src="/assets/transmission-poster.webp" alt="" width="1100" height="1100" fetchpriority="high" decoding="async" />
+    <canvas class="stage__canvas" id="gl" aria-label={t.hero.canvas} role="img"></canvas>
+    <div class="stage__loader" id="loader" aria-hidden="true" data-error={t.hero.loadError}>
+      <span class="gear"></span>
+      <small>{t.hero.loading}</small>
+    </div>
+
+    <div class="slides">
+      {t.hero.slides.map((s, i) => {
+        const Heading = i === 0 ? 'h1' : 'h2';
+        return (
+          <article class:list={['slide', `slide--${s.side}`, { 'is-active': i === 0 }]} data-slide={i}>
+            <p class="kicker">{s.kicker}</p>
+            <Heading class="mega">
+              <span class={`mega__${s.bigStyle}`}>{s.big}</span>
+              <span class={`tag tag--${s.tagStyle}`}>{s.tag}</span>
+            </Heading>
+            <p class="lead">{s.lead}</p>
+            {s.ctas.length > 0 && (
+              <div class="cta-row">
+                {s.ctas.map((c) => <a class={`btn btn--${c.style}`} href={c.href}>{c.label}</a>)}
+              </div>
+            )}
+          </article>
+        );
+      })}
+    </div>
+
+    <div class="progress" aria-hidden="true">
+      {t.hero.slides.map((_, i) => <span class:list={['progress__dot', { 'is-active': i === 0 }]}></span>)}
+    </div>
+    <div class="scroll-hint" aria-hidden="true">{t.hero.scroll}</div>
+  </div>
+</section>
+
+<!-- ============ MARCAS ============ -->
+<div class="marquee" aria-label={t.brands.label}>
+  <div class="marquee__track">
+    {[0, 1].map((copy) => brands.map((b) => (
+      <><span aria-hidden={copy === 1 ? 'true' : undefined}>{b}</span><i aria-hidden="true">✦</i></>
+    )))}
+  </div>
+</div>
+
+<!-- ============ SÍNTOMAS ============ -->
+<section class="section symptoms" id="sintomas">
+  <div class="wrap">
+    <header class="section__head reveal">
+      <p class="kicker">{t.symptoms.kicker}</p>
+      <h2 class="title">{t.symptoms.title} <span class="hl">{t.symptoms.hl}</span></h2>
+    </header>
+    <ol class="symptoms__grid">
+      {t.symptoms.items.map(([title, desc], i) => (
+        <li class="symptom reveal"><b>{String(i + 1).padStart(2, '0')}</b><h3>{title}</h3><p>{desc}</p></li>
+      ))}
+    </ol>
+    <div class="callout reveal">
+      <p set:html={t.symptoms.callout} />
+      <a class="btn btn--yellow" href={TEL}>{t.symptoms.cta}</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SERVICIOS ============ -->
+<section class="section services" id="servicios">
+  <div class="wrap">
+    <header class="section__head reveal">
+      <p class="kicker">{t.services.kicker}</p>
+      <h2 class="title">{t.services.title} <span class="hl">{t.services.hl}</span> {t.services.after}</h2>
+    </header>
+    <div class="services__grid">
+      {t.services.items.map(([title, desc], i) => (
+        <article class:list={['card', 'reveal', { 'card--feature': i === 0 }]}>
+          {i === 0 && <span class="card__badge">{t.services.badge}</span>}
+          <h3>{title}</h3>
+          <p>{desc}</p>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<!-- ============ PLAN A PAGOS ============ -->
+<section class="pay" id="pagos">
+  <div class="pay__stripes" aria-hidden="true"></div>
+  <div class="wrap pay__inner">
+    <div class="reveal">
+      <p class="kicker kicker--dark">{t.pay.kicker}</p>
+      <h2 class="pay__title">{t.pay.title[0]}<br />{t.pay.title[1]}</h2>
+    </div>
+    <div class="pay__copy reveal">
+      {t.pay.body.map((p) => <p set:html={p} />)}
+      <a class="btn btn--black" href={TEL}>📲 {PHONE}</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PASOS ============ -->
+<section class="section steps">
+  <div class="wrap">
+    <header class="section__head reveal">
+      <p class="kicker">{t.steps.kicker}</p>
+      <h2 class="title">{t.steps.title} <span class="hl">{t.steps.hl}</span></h2>
+    </header>
+    <ol class="steps__list">
+      {t.steps.items.map(([title, desc], i) => (
+        <li class="step reveal"><span class="step__n">{i + 1}</span><h3>{title}</h3><p set:html={desc} /></li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<!-- ============ RESEÑAS (reales, de Google) ============ -->
+<section class="section reviews" id="clientes">
+  <div class="wrap">
+    <header class="section__head reviews__head reveal">
+      <div>
+        <p class="kicker">{t.reviews.kicker}</p>
+        <h2 class="title">{t.reviews.title} <span class="hl">{t.reviews.hl}</span></h2>
+      </div>
+      <a class="btn btn--ghost" href={GOOGLE_REVIEWS} target="_blank" rel="noopener">{t.reviews.cta} ↗</a>
+    </header>
+    <div class="reviews__grid">
+      {reviews.map((r) => (
+        <figure class:list={['review', 'reveal', { 'review--yellow': r.featured, 'review--wide': r.wide }]} lang={r.translated ? lang : r.lang}>
+          <div class="review__stars" role="img" aria-label={t.reviews.stars}>★★★★★</div>
+          <blockquote>{r.shown}</blockquote>
+          <figcaption>
+            <strong>{r.name}</strong>
+            <span>
+              {r.car ? `${r.car} · ` : ''}{t.reviews.source}{r.translated ? ` · ${t.reviews.translated}` : ''}
+            </span>
+          </figcaption>
+        </figure>
+      ))}
+    </div>
+  </div>
+</section>
+
+<!-- ============ TALLER ============ -->
+<section class="section shop" id="taller">
+  <div class="wrap shop__grid">
+    <div class="shop__info reveal">
+      <img class="shop__logo" src="/assets/logo-horizontal.svg" alt="" width="320" height="33" loading="lazy" />
+      <p class="kicker">A service you can trust!</p>
+      <h2 class="title">{t.shop.title} <span class="hl">{t.shop.hl}</span></h2>
+      <ul class="facts">
+        <li>
+          <span class="facts__icon" aria-hidden="true">📍</span>
+          <div><strong>{ADDRESS}</strong><br />{CITY}</div>
+        </li>
+        <li>
+          <span class="facts__icon" aria-hidden="true">📲</span>
+          <div><a href={TEL}><strong>{PHONE}</strong></a><br />{t.shop.phoneNote}</div>
+        </li>
+      </ul>
+      <div class="cta-row">
+        <a class="btn btn--yellow" href={TEL}>{t.shop.call}</a>
+        <a class="btn btn--ghost" href={MAPS_DIRECTIONS} target="_blank" rel="noopener">{t.shop.directions}</a>
+      </div>
+    </div>
+    <div class="shop__map reveal">
+      <iframe title={t.shop.mapTitle} src={`${MAPS_EMBED}&hl=${lang}`} loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CTA FINAL ============ -->
+<section class="final">
+  <div class="wrap">
+    <p class="kicker reveal">{t.final.kicker}</p>
+    <a class="final__phone reveal" href={TEL} aria-label={t.final.aria}>{PHONE}</a>
+    <p class="final__note reveal">{t.final.note}</p>
+  </div>
+</section>

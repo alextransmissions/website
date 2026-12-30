@@ -1,0 +1,12 @@
+{
+  "name": "alex-transmissions",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2019 --outfile=assets/app.js && node scripts/embed-model.mjs",
+    "dev": "python3 -m http.server 5173"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "three": "^0.170.0"
+  }
+}
